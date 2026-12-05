@@ -96,10 +96,10 @@ public class HttpUtils {
             case POST -> requestBuilder.POST(initializeBodyPublisher(method, args));
             case PUT -> requestBuilder.PUT(initializeBodyPublisher(method, args));
             case DELETE -> requestBuilder.DELETE();
-            case PATCH -> requestBuilder.method(methodType.name(),initializeBodyPublisher(method, args));
+            case PATCH -> requestBuilder.method(methodType.name(), initializeBodyPublisher(method, args));
         };
 
-        setAnnotationHeaders(method, requestBuilder);
+        setAnnotationHeaders(method, args, requestBuilder);
         if (dynamicHeaders != null && !dynamicHeaders.isEmpty()) dynamicHeaders.forEach(requestBuilder::setHeader);
 
         return requestBuilder.build();
@@ -137,23 +137,13 @@ public class HttpUtils {
         }
     }
 
-    private static void setAnnotationHeaders(Method method, HttpRequest.Builder builder) {
-        Class<?> clazz = ReflectionUtils.getClassOfMethod(method);
-        if (clazz.isAnnotationPresent(Header.class)) {
-            Header headerAnnotation = clazz.getDeclaredAnnotation(Header.class);
-            for (HeaderParameter headerParams : headerAnnotation.parameters()) {
-                String key = headerParams.key();
-                String value = headerParams.value();
-                builder.setHeader(key, value);
-            }
-        }
-
-        if (method.isAnnotationPresent(Header.class)) {
-            Header methodHeaders = method.getDeclaredAnnotation(Header.class);
-            for (HeaderParameter headerParams : methodHeaders.parameters()) {
-                String key = headerParams.key();
-                String value = headerParams.value();
-                builder.setHeader(key, value);
+    private static void setAnnotationHeaders(Method method, Object[] args, HttpRequest.Builder builder) {
+        for (int i = 0; i < method.getParameters().length; i++) {
+            var parameter = method.getParameters()[i];
+            if (parameter.isAnnotationPresent(HeaderParameter.class)) {
+                HeaderParameter declaredAnnotation = parameter.getDeclaredAnnotation(HeaderParameter.class);
+                String key = declaredAnnotation.value();
+                builder.setHeader(key, (String) args[i]);
             }
         }
     }
